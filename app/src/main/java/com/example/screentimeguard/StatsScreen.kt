@@ -125,6 +125,13 @@ fun StatsScreen(onBack: () -> Unit) {
                     }
                 }
 
+                item(key = "ai-insight") {
+                    Column {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        AiInsightCard(data = data, periodLabel = period.label)
+                    }
+                }
+
                 item(key = "summary-title") {
                     Column {
                         Spacer(modifier = Modifier.height(20.dp))
