@@ -15,9 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.screentimeguard.ui.theme.ScreenTimeGuardTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.util.Log
 
 class InterstitialActivity : ComponentActivity() {
@@ -126,6 +128,11 @@ fun InterstitialScreen(
     var step by remember { mutableStateOf(InterstitialStep.QUESTION) }
     var answer by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableStateOf(waitSeconds) }
+    // Vérification de la raison par l'IA (voir ReasonJudge.kt)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
 
     // Le compte à rebours ne démarre QUE quand on passe à l'étape WAITING
     LaunchedEffect(step) {
@@ -161,16 +168,36 @@ fun InterstitialScreen(
                 Spacer(modifier = Modifier.height(20.dp))
                 OutlinedTextField(
                     value = answer,
-                    onValueChange = { answer = it },
+                    onValueChange = {
+                        answer = it
+                        feedback = null
+                    },
                     placeholder = { Text("Votre réponse...") },
+                    enabled = !checking,
                     modifier = Modifier.fillMaxWidth()
                 )
+                feedback?.let {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(text = it, color = Color(0xFFFFB74D))
+                }
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
-                    onClick = { step = InterstitialStep.WAITING },
-                    enabled = answer.trim().length >= 3 // réponse minimale requise
+                    onClick = {
+                        scope.launch {
+                            checking = true
+                            feedback = null
+                            val verdict = ReasonJudge.judge(context, appName, answer)
+                            checking = false
+                            if (verdict.accepted) {
+                                step = InterstitialStep.WAITING
+                            } else {
+                                feedback = verdict.message
+                            }
+                        }
+                    },
+                    enabled = answer.trim().length >= 3 && !checking // réponse minimale requise
                 ) {
-                    Text("Valider")
+                    Text(if (checking) "Vérification..." else "Valider")
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = onCancel) {
